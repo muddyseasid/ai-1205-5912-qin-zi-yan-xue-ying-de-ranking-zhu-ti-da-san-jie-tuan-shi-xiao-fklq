@@ -39,6 +39,10 @@ def build_archive_entry(
             "subject_theme": item.subject_theme,
             "window_status": item.window_status,
             "seconds_to_cutoff": item.seconds_to_cutoff,
+            "party_size": item.party_size,
+            "remaining_seats": item.estimated.profile.remaining_seats,
+            "group_gap": item.group_gap,
+            "fillable_by_party": item.fillable_by_party,
         }
         for item in cutoff_batch.excluded_items
     )

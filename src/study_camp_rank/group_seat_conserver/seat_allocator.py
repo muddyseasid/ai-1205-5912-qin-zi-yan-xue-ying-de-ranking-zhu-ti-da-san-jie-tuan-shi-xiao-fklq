@@ -13,6 +13,22 @@ from study_camp_rank.group_seat_conserver.contracts import (
 )
 
 
+def _subject_flow_risk(camps: Sequence[CutoffBoostedCamp]) -> float:
+    """Aggregate per-camp flow risk into one subject-level failure probability.
+
+    A subject only forms if each of its still-open camps eventually closes its own gap;
+    the subject-level risk is the probability that at least one exposed camp fails, using
+    the mean per-camp flow risk as the independent-failure estimate.
+    """
+    if not camps:
+        return 0.0
+    unformed = [c for c in camps if not c.group_formed]
+    if not unformed:
+        return 0.0
+    mean_risk = sum(max(0.0, c.flow_risk) for c in unformed) / float(len(unformed))
+    return round(min(1.0, max(0.0, mean_risk)), 6)
+
+
 def allocate_subject_quotas(
     eligible_camps: Sequence[CutoffBoostedCamp],
     requested_slate_size: int,
@@ -22,6 +38,7 @@ def allocate_subject_quotas(
     """Allocate slate slots across subjects using Largest Remainder Method."""
     safe_slate = max(1, int(requested_slate_size))
     total_available = len(eligible_camps)
+    config_hash = getattr(config, "config_hash", "default-v1")
     if total_available == 0:
         return SubjectQuotaPlan(
             requested_slate_size=safe_slate,
@@ -30,6 +47,7 @@ def allocate_subject_quotas(
             total_available_candidates=0,
             quota_conserved=True,
             deficit_slots=safe_slate,
+            config_hash=config_hash,
             allocations=(),
             allocated_by_subject={},
         )
@@ -41,12 +59,23 @@ def allocate_subject_quotas(
     target_total = min(safe_slate, total_available)
     subjects = sorted(grouped.keys())
 
+    # Flow risk feeds back into theme weight: subjects whose open camps are likely to fail
+    # formation have their quota weight discounted before the largest-remainder allocation.
+    sensitivity = max(0.0, float(getattr(config, "flow_risk_weight_sensitivity", 0.5)))
+    subject_risks = {s: _subject_flow_risk(grouped[s]) for s in subjects}
+    risk_discount = {s: max(0.0, 1.0 - sensitivity * subject_risks[s]) for s in subjects}
+
     raw_weights: dict[str, float] = {}
     for subj in subjects:
         base_w = max(0.01, float(config.subject_weights.get(subj, 0.15)))
         pref_mult = 1.18 if subj in preferred_subjects else 1.0
         top_score = max(c.boosted_score for c in grouped[subj])
-        raw_weights[subj] = base_w * pref_mult * (0.75 + 0.25 * max(0.1, top_score))
+        raw_weights[subj] = (
+            base_w
+            * pref_mult
+            * risk_discount[subj]
+            * (0.75 + 0.25 * max(0.1, top_score))
+        )
 
     weight_sum = sum(raw_weights.values())
     norm_weights = {s: raw_weights[s] / max(1e-9, weight_sum) for s in subjects}
@@ -117,6 +146,8 @@ def allocate_subject_quotas(
                 subject_theme=s,
                 available_candidates=len(grouped[s]),
                 normalized_weight=round(norm_weights[s], 6),
+                flow_risk=subject_risks[s],
+                risk_adjusted_weight=round(risk_discount[s], 6),
                 exact_quota=round(exact_quotas[s], 6),
                 floor_slots=floors[s],
                 remainder=round(remainders[s], 6),
@@ -133,6 +164,7 @@ def allocate_subject_quotas(
         total_available_candidates=total_available,
         quota_conserved=(actual_total == target_total),
         deficit_slots=max(0, safe_slate - actual_total),
+        config_hash=config_hash,
         allocations=tuple(allocations),
         allocated_by_subject=allocated,
     )

@@ -17,6 +17,8 @@ class CutoffTimerConfig:
     max_urgency_boost: float = 0.28
     near_group_boost: float = 0.16
     low_seat_threshold: int = 3
+    formed_group_boost: float = 0.20
+    max_flow_risk_penalty: float = 0.30
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -30,9 +32,18 @@ class CutoffBoostedCamp:
     window_status: str
     eligible: bool
     seconds_to_cutoff: float
+    party_size: int
+    group_gap: int
+    fillable_by_party: int
+    group_formed: bool
+    near_group_eligible: bool
+    seats_can_fill_gap: bool
+    flow_risk: float
     urgency_boost: float
     near_group_boost: float
     scarcity_boost: float
+    formed_group_boost: float
+    flow_risk_penalty: float
     total_boost: float
     boosted_score: float
     config_hash: str
@@ -53,9 +64,21 @@ class CutoffBoostedCamp:
             "window_status": self.window_status,
             "eligible": self.eligible,
             "seconds_to_cutoff": self.seconds_to_cutoff,
+            "party_size": self.party_size,
+            "remaining_seats": self.estimated.profile.remaining_seats,
+            "enrolled_count": self.estimated.profile.enrolled_count,
+            "min_group_size": self.estimated.profile.min_group_size,
+            "group_gap": self.group_gap,
+            "fillable_by_party": self.fillable_by_party,
+            "group_formed": self.group_formed,
+            "near_group_eligible": self.near_group_eligible,
+            "seats_can_fill_gap": self.seats_can_fill_gap,
+            "flow_risk": self.flow_risk,
             "urgency_boost": self.urgency_boost,
             "near_group_boost": self.near_group_boost,
             "scarcity_boost": self.scarcity_boost,
+            "formed_group_boost": self.formed_group_boost,
+            "flow_risk_penalty": self.flow_risk_penalty,
             "total_boost": self.total_boost,
             "boosted_score": self.boosted_score,
             "config_hash": self.config_hash,

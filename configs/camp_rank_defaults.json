@@ -16,7 +16,9 @@
     "near_group_gap": 2,
     "max_urgency_boost": 0.28,
     "near_group_boost": 0.16,
-    "low_seat_threshold": 3
+    "low_seat_threshold": 3,
+    "formed_group_boost": 0.2,
+    "max_flow_risk_penalty": 0.3
   },
   "scatter_guard": {
     "scatter_window": 2,
@@ -27,6 +29,7 @@
   "seat_conserver": {
     "default_min_floor": 1,
     "default_max_cap": 3,
+    "flow_risk_weight_sensitivity": 0.5,
     "subject_weights": {
       "astronomy": 0.24,
       "intangible_heritage": 0.22,

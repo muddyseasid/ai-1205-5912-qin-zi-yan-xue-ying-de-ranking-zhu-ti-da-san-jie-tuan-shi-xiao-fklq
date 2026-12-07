@@ -19,9 +19,13 @@
    - 若批次 `ood_ratio > max_ood_ratio`，触发熔断标志并通知 M6 切换至保守策略。
 3. **M4 截团窗口与成团提权 (`cutoff_boost_timer`)**：
    - 按半开区间 `[open_epoch, cutoff_epoch)` 判定有效性：`now < open` 标记 `not_open`，`now >= cutoff` 标记 `expired`，`remaining_seats <= 0` 标记 `sold_out`。
-   - 在 `urgent_horizon_sec` 内按剩余秒数线性计算临近截团提权；距成团门槛 `min_group_size - enrolled_count <= near_group_gap` 叠加成团冲刺提权。
+   - 家庭整单可订校验：会话 `party_size` 给出一起报名的孩子数，`remaining_seats < party_size` 标记 `insufficient_party_seats` 并剔除，且不产生任何提权。
+   - 成团经济量：`group_gap = max(0, min_group_size - enrolled_count)`、`fillable_by_party = min(party_size, remaining_seats)`；仅当 `fillable_by_party >= group_gap`（`seats_can_fill_gap`）时，近成团冲刺分（缺口在 `near_group_gap` 内）与余位稀缺分才生效。余位不足以补齐成团缺口时，近成团与余位紧张均不给营地加分，避免“差两人却只剩一席也冲到第一”的失真。
+   - 已成团营地（`group_gap == 0`）获得确定性 `formed_group_boost` 且无流团风险，排序上优先于未成团营地，降低退款；差一两人即可开班且可补齐的营地仍保留近成团曝光。
+   - 流团风险 `flow_risk` 按未补齐缺口占比与截团紧迫度计算，既折算 `flow_risk_penalty` 降权，又上卷至 M5 主题权重。
 4. **M5 主题槽位配额守恒 (`group_seat_conserver`)**：
    - 采用最大余额法按主题权重与供给数分配 `target_total = min(slate_size, eligible_count)` 个槽位，当单主题上限导致未满额时逐轮松弛上限至实际可用供给，确保总分配数严格守恒。
+   - M5 订阅 M6 的 `config_hash` 广播：按主题聚合 M4 的 `flow_risk`，以 `1 - flow_risk_weight_sensitivity * flow_risk` 折减对应主题权重后再做最大余额分配；权重变更产生新哈希，旧配额计划与 M3 打散排位同步失效。
 5. **M3 学科主题打散 (`subject_scatter_guard`)**：
    - 依据 `scatter_window` 滑动历史窗抑制同主题连续出现，优先选择未违反窗口约束的最高分主题候选，在适龄段切换时给予 `age_band_diversity_bonus`。
 6. **M7 审计档案与原子快照 (`camp_rank_archive`)**：

@@ -21,6 +21,8 @@ class SeatConserverConfig:
             "marine_ecology": 0.15,
         }
     )
+    flow_risk_weight_sensitivity: float = 0.5
+    config_hash: str = "default-v1"
 
     def normalized_weights(self) -> dict[str, float]:
         """Return weights scaled to sum to 1.0."""
@@ -34,6 +36,8 @@ class SeatConserverConfig:
             "default_min_floor": self.default_min_floor,
             "default_max_cap": self.default_max_cap,
             "subject_weights": dict(self.subject_weights),
+            "flow_risk_weight_sensitivity": self.flow_risk_weight_sensitivity,
+            "config_hash": self.config_hash,
         }
 
 
@@ -44,6 +48,8 @@ class SubjectQuotaAllocation:
     subject_theme: str
     available_candidates: int
     normalized_weight: float
+    flow_risk: float
+    risk_adjusted_weight: float
     exact_quota: float
     floor_slots: int
     remainder: float
@@ -70,6 +76,7 @@ class SubjectQuotaPlan:
     total_available_candidates: int
     quota_conserved: bool
     deficit_slots: int
+    config_hash: str
     allocations: tuple[SubjectQuotaAllocation, ...]
     allocated_by_subject: dict[str, int]
 
@@ -81,6 +88,7 @@ class SubjectQuotaPlan:
             "total_available_candidates": self.total_available_candidates,
             "quota_conserved": self.quota_conserved,
             "deficit_slots": self.deficit_slots,
+            "config_hash": self.config_hash,
             "allocations": [item.to_dict() for item in self.allocations],
             "allocated_by_subject": dict(self.allocated_by_subject),
         }

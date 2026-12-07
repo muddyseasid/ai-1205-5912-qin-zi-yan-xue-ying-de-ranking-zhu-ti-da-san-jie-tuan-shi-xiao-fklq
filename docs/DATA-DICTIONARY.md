@@ -21,6 +21,21 @@
 | `historical_group_cvr` | `float` | `0.001 - 0.99` | 历史点击后成团转化率 |
 | `logged_position` | `int` | `>= 1` | 历史日志展示槽位，用于 IPS 倾向度纠偏 |
 
+## 1.1 截团提权与成团门控字段（`CutoffBoostedCamp`）
+
+| 字段名 | 类型 | 约束与说明 |
+| :--- | :--- | :--- |
+| `window_status` | `string` | `active` / `not_open` / `expired` / `sold_out` / `insufficient_party_seats`；后四类 `eligible=False` 直接剔除 |
+| `party_size` | `int` | 本次家庭订单孩子数，余位 `< party_size` 即 `insufficient_party_seats` |
+| `group_gap` | `int` | 成团缺口 `max(0, min_group_size - enrolled_count)`；为 0 表示已成团 |
+| `fillable_by_party` | `int` | 本单实际可补席位数 `min(party_size, remaining_seats)` |
+| `group_formed` | `bool` | 是否已达成成团门槛（`group_gap == 0`），已成团给 `formed_group_boost` 且无流团风险 |
+| `seats_can_fill_gap` | `bool` | 余位（按本单可补数）能否补齐成团缺口；为 `False` 时近成团分与稀缺分一律不给 |
+| `near_group_eligible` | `bool` | 未成团、缺口在 `near_group_gap` 内且可补齐，才允许近成团冲刺提权 |
+| `flow_risk` | `float` | `[0,1]` 流团风险，按未补齐缺口占比与截团紧迫度计算，沉淀进主题权重与 `flow_risk_penalty` |
+| `formed_group_boost` | `float` | 已成团确定性提权（降低退款风险），排序上已成团营地优先 |
+| `flow_risk_penalty` | `float` | `max_flow_risk_penalty * flow_risk`，对无法补齐缺口的营地降权 |
+
 ## 2. 家长检索会话字段（`ParentSessionContext`）
 
 | 字段名 | 类型 | 说明 |
@@ -34,6 +49,7 @@
 | `budget_yuan` | `float` | 单次研学预算上限（元） |
 | `query_now_ts` | `string` | 请求判定基准时刻（ISO-8601 UTC），用于 `[open, cutoff)` 截团计算 |
 | `slate_size` | `int` | 本次需要输出的终排推荐槽位数量 |
+| `party_size` | `int` | 本次家庭订单一起报名的孩子数（别名 `child_count` / `booking_children`，默认 1，钳位 `>= 1`）；余位不足整单的营地标记 `insufficient_party_seats` 并剔除 |
 
 ## 3. SQLite WAL 持久化表结构
 

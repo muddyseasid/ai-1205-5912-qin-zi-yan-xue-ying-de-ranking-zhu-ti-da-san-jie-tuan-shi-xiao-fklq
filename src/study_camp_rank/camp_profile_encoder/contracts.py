@@ -91,6 +91,7 @@ class ParentSessionContext:
     query_now_epoch: float
     query_now_ts: str
     slate_size: int
+    party_size: int = 1
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)

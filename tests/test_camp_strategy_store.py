@@ -13,6 +13,7 @@ from study_camp_rank.camp_strategy_store import (
 )
 from study_camp_rank.core.camp_wal_db import CampWalDatabase, OptimisticLockError
 from study_camp_rank.cutoff_boost_timer import CutoffBoostTimerService
+from study_camp_rank.group_seat_conserver import GroupSeatConserverService
 from study_camp_rank.subject_scatter_guard import SubjectScatterGuardService
 
 
@@ -25,12 +26,14 @@ class TestCampStrategyStore(unittest.TestCase):
         self.db = CampWalDatabase(db_path=self.db_path)
         self.scatter = SubjectScatterGuardService()
         self.timer = CutoffBoostTimerService()
+        self.seat_conserver = GroupSeatConserverService()
         self.archive = CampRankArchiveService(db=self.db)
         self.store = CampStrategyStoreService(
             db=self.db,
             scatter_guard=self.scatter,
             cutoff_timer=self.timer,
             rank_archive=self.archive,
+            seat_conserver=self.seat_conserver,
         )
 
     def tearDown(self) -> None:
@@ -65,8 +68,8 @@ class TestCampStrategyStore(unittest.TestCase):
             )
         self.assertEqual(self.store.get_active_strategy().revision, 2)
 
-    def test_publish_broadcasts_new_config_hash_to_three_modules(self) -> None:
-        """Publish propagates new config_hash to scatter, timer, and archive."""
+    def test_publish_broadcasts_new_config_hash_to_four_modules(self) -> None:
+        """Publish propagates new config_hash to scatter, timer, seat conserver, and archive."""
         rev1_hash = self.store.get_active_strategy().config_hash
         rec2, receipt = self.store.publish_strategy(
             StrategyPublishRequest(
@@ -75,18 +78,34 @@ class TestCampStrategyStore(unittest.TestCase):
                 params={
                     "scatter_guard": {"scatter_window": 3},
                     "cutoff_timer": {"max_urgency_boost": 0.41},
+                    "seat_conserver": {
+                        "subject_weights": {"marine_ecology": 0.8},
+                        "flow_risk_weight_sensitivity": 0.7,
+                    },
                 },
             )
         )
         self.assertNotEqual(rec2.config_hash, rev1_hash)
         self.assertEqual(
             set(receipt.propagated_modules),
-            {"subject_scatter_guard", "cutoff_boost_timer", "camp_rank_archive"},
+            {
+                "subject_scatter_guard",
+                "cutoff_boost_timer",
+                "group_seat_conserver",
+                "camp_rank_archive",
+            },
         )
         self.assertEqual(self.scatter.config_hash, rec2.config_hash)
         self.assertEqual(self.scatter.config.scatter_window, 3)
         self.assertEqual(self.timer.config_hash, rec2.config_hash)
         self.assertAlmostEqual(self.timer.config.max_urgency_boost, 0.41, places=4)
+        self.assertEqual(self.seat_conserver.config_hash, rec2.config_hash)
+        self.assertAlmostEqual(
+            self.seat_conserver.config.flow_risk_weight_sensitivity, 0.7, places=4
+        )
+        self.assertGreaterEqual(
+            self.seat_conserver.config.subject_weights["marine_ecology"], 0.8
+        )
         self.assertEqual(self.archive.config_hash, rec2.config_hash)
         self.assertEqual(self.archive.strategy_revision, 2)
 

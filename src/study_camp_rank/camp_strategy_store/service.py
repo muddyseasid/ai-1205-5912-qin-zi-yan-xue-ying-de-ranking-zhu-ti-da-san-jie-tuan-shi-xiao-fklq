@@ -15,6 +15,7 @@ from study_camp_rank.camp_strategy_store.contracts import (
 from study_camp_rank.camp_strategy_store.strategy_wal_store import StrategyWalRepository
 from study_camp_rank.core.camp_wal_db import CampWalDatabase
 from study_camp_rank.cutoff_boost_timer.service import CutoffBoostTimerService
+from study_camp_rank.group_seat_conserver.service import GroupSeatConserverService
 from study_camp_rank.subject_scatter_guard.service import SubjectScatterGuardService
 
 
@@ -37,12 +38,14 @@ class CampStrategyStoreService:
         scatter_guard: SubjectScatterGuardService | None = None,
         cutoff_timer: CutoffBoostTimerService | None = None,
         rank_archive: CampRankArchiveService | None = None,
+        seat_conserver: GroupSeatConserverService | None = None,
         defaults_path: str | Path | None = None,
     ) -> None:
         self._repo = StrategyWalRepository(db)
         self._scatter_guard = scatter_guard
         self._cutoff_timer = cutoff_timer
         self._rank_archive = rank_archive
+        self._seat_conserver = seat_conserver
         initial_defaults = self._load_defaults(defaults_path)
         seeded = self._repo.seed_if_empty(
             strategy_name=str(initial_defaults.get("strategy_name", "weekend_study_camp_v1")),
@@ -68,6 +71,8 @@ class CampStrategyStoreService:
                 "max_urgency_boost": 0.28,
                 "near_group_boost": 0.16,
                 "low_seat_threshold": 3,
+                "formed_group_boost": 0.20,
+                "max_flow_risk_penalty": 0.30,
             },
             "scatter_guard": {
                 "scatter_window": 2,
@@ -78,6 +83,7 @@ class CampStrategyStoreService:
             "seat_conserver": {
                 "default_min_floor": 1,
                 "default_max_cap": 3,
+                "flow_risk_weight_sensitivity": 0.5,
             },
         }
 
@@ -86,11 +92,14 @@ class CampStrategyStoreService:
         scatter_guard: SubjectScatterGuardService,
         cutoff_timer: CutoffBoostTimerService,
         rank_archive: CampRankArchiveService,
+        seat_conserver: GroupSeatConserverService | None = None,
     ) -> None:
         """Bind subscriber services and sync them immediately to active strategy."""
         self._scatter_guard = scatter_guard
         self._cutoff_timer = cutoff_timer
         self._rank_archive = rank_archive
+        if seat_conserver is not None:
+            self._seat_conserver = seat_conserver
         active = self.get_active_strategy()
         self._broadcast(active, is_rollback=active.is_rollback, is_circuit_break=False)
 
@@ -168,6 +177,7 @@ class CampStrategyStoreService:
         propagated: list[str] = []
         scatter_params = record.params.get("scatter_guard", {})
         cutoff_params = record.params.get("cutoff_timer", {})
+        seat_params = record.params.get("seat_conserver", {})
 
         if self._scatter_guard is not None:
             self._scatter_guard.apply_strategy_config(
@@ -182,6 +192,13 @@ class CampStrategyStoreService:
                 raw_params=cutoff_params if isinstance(cutoff_params, dict) else {},
             )
             propagated.append("cutoff_boost_timer")
+
+        if self._seat_conserver is not None:
+            self._seat_conserver.apply_strategy_config(
+                config_hash=record.config_hash,
+                raw_params=seat_params if isinstance(seat_params, dict) else {},
+            )
+            propagated.append("group_seat_conserver")
 
         if self._rank_archive is not None:
             self._rank_archive.apply_strategy_config(

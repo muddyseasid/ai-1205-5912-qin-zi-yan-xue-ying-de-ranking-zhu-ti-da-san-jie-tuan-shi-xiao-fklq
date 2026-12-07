@@ -325,6 +325,10 @@ def normalize_parent_session(
     slate_size, slate_bad = coerce_int(data.get("slate_size", default_slate_size), default=default_slate_size, low=1)
     if slate_bad or slate_size < 1:
         slate_size = max(1, default_slate_size)
+    raw_party = data.get("party_size", data.get("child_count", data.get("booking_children", 1)))
+    party_size, party_bad = coerce_int(raw_party, default=1, low=1)
+    if party_bad or party_size < 1:
+        party_size = 1
     now_epoch, now_iso = parse_iso_utc_epoch(data.get("query_now_ts") or default_now_ts)
     if now_epoch is None:
         now_epoch, now_iso = parse_iso_utc_epoch(default_now_ts)
@@ -340,4 +344,5 @@ def normalize_parent_session(
         query_now_epoch=now_epoch,
         query_now_ts=now_iso,
         slate_size=slate_size,
+        party_size=party_size,
     )

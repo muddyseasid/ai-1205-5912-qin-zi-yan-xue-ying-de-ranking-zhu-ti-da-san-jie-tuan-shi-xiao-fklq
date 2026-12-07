@@ -20,7 +20,8 @@
       "district": "朝阳区",
       "budget_yuan": 600.0,
       "query_now_ts": "2026-12-05T10:00:00Z",
-      "slate_size": 6
+      "slate_size": 6,
+      "party_size": 2
     }
   ]
 }

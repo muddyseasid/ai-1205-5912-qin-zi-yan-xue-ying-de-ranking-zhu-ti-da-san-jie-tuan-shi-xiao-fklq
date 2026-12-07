@@ -16,15 +16,24 @@ from study_camp_rank.group_seat_conserver.seat_allocator import allocate_subject
 class GroupSeatConserverService:
     """Computes quota-conserving subject slot allocations for parent camp slates."""
 
-    def __init__(self, config: SeatConserverConfig | None = None) -> None:
-        self._config = config or SeatConserverConfig()
+    def __init__(
+        self,
+        config: SeatConserverConfig | None = None,
+        config_hash: str = "default-v1",
+    ) -> None:
+        self._config = config or SeatConserverConfig(config_hash=config_hash)
+        self._config_hash = config_hash
 
     @property
     def config(self) -> SeatConserverConfig:
         return self._config
 
+    @property
+    def config_hash(self) -> str:
+        return self._config_hash
+
     def update_config(self, raw_params: dict[str, Any]) -> SeatConserverConfig:
-        """Apply updated quota floor, cap, and subject weights."""
+        """Apply updated quota floor, cap, subject weights, and flow-risk sensitivity."""
         weights = dict(self._config.subject_weights)
         raw_weights = raw_params.get("subject_weights")
         if isinstance(raw_weights, dict):
@@ -32,12 +41,36 @@ class GroupSeatConserverService:
                 weights[str(k)] = max(0.01, float(v))
         floor_val = max(0, int(raw_params.get("default_min_floor", self._config.default_min_floor)))
         cap_val = max(1, int(raw_params.get("default_max_cap", self._config.default_max_cap)))
+        sensitivity = max(
+            0.0,
+            float(
+                raw_params.get(
+                    "flow_risk_weight_sensitivity",
+                    self._config.flow_risk_weight_sensitivity,
+                )
+            ),
+        )
         self._config = SeatConserverConfig(
             default_min_floor=floor_val,
             default_max_cap=cap_val,
             subject_weights=weights,
+            flow_risk_weight_sensitivity=sensitivity,
+            config_hash=self._config_hash,
         )
         return self._config
+
+    def apply_strategy_config(self, config_hash: str, raw_params: dict[str, Any]) -> None:
+        """Accept M6 broadcast: refresh quota parameters and stamp the new config_hash."""
+        self.update_config(raw_params if isinstance(raw_params, dict) else {})
+        if config_hash != self._config_hash:
+            self._config_hash = config_hash
+            self._config = SeatConserverConfig(
+                default_min_floor=self._config.default_min_floor,
+                default_max_cap=self._config.default_max_cap,
+                subject_weights=dict(self._config.subject_weights),
+                flow_risk_weight_sensitivity=self._config.flow_risk_weight_sensitivity,
+                config_hash=config_hash,
+            )
 
     def plan_quotas(
         self,
@@ -68,6 +101,7 @@ class GroupSeatConserverService:
             "actual_allocated_total": plan.actual_allocated_total,
             "quota_conserved": plan.quota_conserved,
             "deficit_slots": plan.deficit_slots,
+            "config_hash": plan.config_hash,
             "subject_utilization": {
                 item.subject_theme: item.utilization_ratio() for item in plan.allocations
             },

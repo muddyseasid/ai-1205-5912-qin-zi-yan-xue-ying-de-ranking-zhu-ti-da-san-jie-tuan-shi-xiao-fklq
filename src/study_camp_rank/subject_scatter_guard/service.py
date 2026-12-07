@@ -23,7 +23,7 @@ class SubjectScatterGuardService:
     ) -> None:
         self._config = config or ScatterGuardConfig()
         self._config_hash = config_hash
-        self._slate_cache: dict[tuple[str, tuple[tuple[str, float, int], ...], int], ScatteredSlateResult] = {}
+        self._slate_cache: dict[tuple[Any, ...], ScatteredSlateResult] = {}
 
     @property
     def config_hash(self) -> str:
@@ -62,7 +62,15 @@ class SubjectScatterGuardService:
             (c.camp_id, round(c.boosted_score, 5), c.estimated.profile.remaining_seats)
             for c in cutoff_batch.eligible_items
         )
-        cache_key = (self._config_hash, signature, quota_plan.target_allocated_total)
+        # The quota plan's hash changes whenever theme weights (incl. flow-risk adjustments)
+        # change, so stale scatter layouts keyed to an older plan cannot be reused.
+        quota_hash = getattr(quota_plan, "config_hash", self._config_hash)
+        cache_key = (
+            self._config_hash,
+            quota_hash,
+            signature,
+            quota_plan.target_allocated_total,
+        )
         cached = self._slate_cache.get(cache_key)
         if cached is not None:
             return ScatteredSlateResult(

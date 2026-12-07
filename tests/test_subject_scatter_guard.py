@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import unittest
 
 from study_camp_rank.camp_profile_encoder import CampProfileEncoderService
@@ -181,3 +182,13 @@ class TestSubjectScatterGuard(unittest.TestCase):
         cutoff, quota = self._build_stage_inputs()
         result = self.scatter.rerank(cutoff, quota)
         self.assertEqual([s.rank_position for s in result.slots], list(range(1, len(result.slots) + 1)))
+
+    def test_quota_hash_change_invalidates_cached_scatter_layout(self) -> None:
+        """A quota plan stamped with a new config_hash (weight change) must miss the cache."""
+        cutoff, quota = self._build_stage_inputs()
+        self.assertFalse(self.scatter.rerank(cutoff, quota).cache_hit)
+        self.assertTrue(self.scatter.rerank(cutoff, quota).cache_hit)
+
+        # Same candidates/scores, but the quota plan now carries a post-republish hash.
+        new_quota = dataclasses.replace(quota, config_hash="weight-republish-v2")
+        self.assertFalse(self.scatter.rerank(cutoff, new_quota).cache_hit)

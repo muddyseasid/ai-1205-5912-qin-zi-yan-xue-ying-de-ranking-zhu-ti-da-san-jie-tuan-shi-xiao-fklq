@@ -52,6 +52,7 @@ class CampRerankRuntime:
             scatter_guard=self.scatter_guard,
             cutoff_timer=self.cutoff_timer,
             rank_archive=self.rank_archive,
+            seat_conserver=self.seat_conserver,
             defaults_path=defaults_path,
         )
         self._sync_unsubscribed_modules()
@@ -61,9 +62,6 @@ class CampRerankRuntime:
         est_params = active.params.get("estimator", {})
         if isinstance(est_params, dict) and est_params:
             self.estimator.update_config(est_params)
-        seat_params = active.params.get("seat_conserver", {})
-        if isinstance(seat_params, dict) and seat_params:
-            self.seat_conserver.update_config(seat_params)
 
     def rerank(
         self,

@@ -2,7 +2,7 @@
 
 # 亲子研学营地精排与主题打散截团时效重排（`study_camp_rank`）
 
-基于 **Python 3.11 纯标准库** 实现的亲子研学营地精排重排引擎，围绕家长周末选营场景提供 IPS 位置纠偏与 OOD 拒识估计、半开截团窗口 `[open, cutoff)` 临近成团提权、最大余额法主题配额守恒、滑动窗口学科打散以及 SQLite WAL 乐观锁策略版本广播能力。
+基于 **Python 3.11 纯标准库** 实现的亲子研学营地精排重排引擎，围绕家长周末选营场景提供 IPS 位置纠偏与 OOD 拒识估计、半开截团窗口 `[open, cutoff)` 家庭整单可订校验与成团门控提权、流团风险折减的最大余额法主题配额守恒、滑动窗口学科打散以及 SQLite WAL 乐观锁策略版本广播能力。
 
 ## 目录结构
 
@@ -13,14 +13,14 @@
 │   ├── core/                 # SQLite WAL 与原子 JSON 快照工具
 │   ├── camp_profile_encoder/ # M1: 主题/适龄段/余位/时间窗口编码与空列表保护
 │   ├── parent_click_estimator/# M2: IPS 纠偏、Max-Shifted Softmax 与 OOD 拒识
-│   ├── cutoff_boost_timer/   # M4: 半开截团窗口过滤与临近成团余位提权
-│   ├── group_seat_conserver/ # M5: 最大余额法主题配额守恒分配
+│   ├── cutoff_boost_timer/   # M4: 半开截团窗口、家庭整单门控、成团提权与流团风险
+│   ├── group_seat_conserver/ # M5: 流团风险折减的最大余额法主题配额守恒分配
 │   ├── subject_scatter_guard/# M3: 连续不连屏滑动打散窗与哈希缓存失效
 │   ├── camp_rank_archive/    # M7: 审计档案落库与原子 JSON 快照导出
 │   ├── camp_strategy_store/  # M6: WAL 乐观锁发版/回滚与 config_hash 广播
 │   ├── cli.py                # CLI 入口 (demo / degraded / rerank-camps / update-strategy)
 │   └── server.py             # ThreadingHTTPServer REST 服务
-└── tests/                    # 7 个模块单测 + 1 个端到端集成测试（共 48 项测试）
+└── tests/                    # 模块单测 + 端到端集成测试（共 60 项测试）
 ```
 
 ## 快速验证（本地 Python 3.11+）

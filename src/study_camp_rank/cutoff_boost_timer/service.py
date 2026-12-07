@@ -24,7 +24,7 @@ class CutoffBoostTimerService:
     ) -> None:
         self._config = config or CutoffTimerConfig()
         self._config_hash = config_hash
-        self._boost_cache: dict[tuple[str, int, str, int, int], CutoffBoostedCamp] = {}
+        self._boost_cache: dict[tuple[str, int, str, int, int, int], CutoffBoostedCamp] = {}
 
     @property
     def config_hash(self) -> str:
@@ -50,6 +50,8 @@ class CutoffBoostTimerService:
             max_urgency_boost=max(0.0, float(merged["max_urgency_boost"])),
             near_group_boost=max(0.0, float(merged["near_group_boost"])),
             low_seat_threshold=max(1, int(merged["low_seat_threshold"])),
+            formed_group_boost=max(0.0, float(merged.get("formed_group_boost", 0.20))),
+            max_flow_risk_penalty=max(0.0, float(merged.get("max_flow_risk_penalty", 0.30))),
         )
         if config_hash != self._config_hash:
             self._config_hash = config_hash
@@ -79,6 +81,7 @@ class CutoffBoostTimerService:
         hits = 0
         misses = 0
         now_key = int(session.query_now_epoch)
+        party_size = max(1, int(getattr(session, "party_size", 1) or 1))
 
         for item in estimate_batch.items:
             cache_key = (
@@ -87,6 +90,7 @@ class CutoffBoostTimerService:
                 self._config_hash,
                 item.profile.remaining_seats,
                 item.profile.enrolled_count,
+                party_size,
             )
             cached = self._boost_cache.get(cache_key)
             if cached is not None and cached.estimated.estimator_score == item.estimator_score:
@@ -98,6 +102,7 @@ class CutoffBoostTimerService:
                     now_epoch=session.query_now_epoch,
                     config=self._config,
                     config_hash=self._config_hash,
+                    party_size=party_size,
                 )
                 self._boost_cache[cache_key] = result
                 misses += 1
@@ -107,8 +112,15 @@ class CutoffBoostTimerService:
             else:
                 excluded.append(result)
 
+        # Formed camps (no refund/flow risk) sort ahead of unformed camps on otherwise equal
+        # boosted scores; within each band the strongest urgency-adjusted score wins.
         eligible.sort(
-            key=lambda entry: (-entry.boosted_score, entry.seconds_to_cutoff, entry.camp_id)
+            key=lambda entry: (
+                0 if entry.group_formed else 1,
+                -entry.boosted_score,
+                entry.seconds_to_cutoff,
+                entry.camp_id,
+            )
         )
         degraded = len(eligible) == 0
         return CutoffBoostBatch(

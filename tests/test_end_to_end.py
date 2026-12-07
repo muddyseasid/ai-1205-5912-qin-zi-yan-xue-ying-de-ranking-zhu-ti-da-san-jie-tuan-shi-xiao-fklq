@@ -118,7 +118,12 @@ class TestEndToEndStudyCampRank(unittest.TestCase):
             self.assertNotEqual(v2_hash, initial_hash)
             self.assertEqual(
                 set(pub_res["broadcast"]["propagated_modules"]),
-                {"subject_scatter_guard", "cutoff_boost_timer", "camp_rank_archive"},
+                {
+                    "subject_scatter_guard",
+                    "cutoff_boost_timer",
+                    "group_seat_conserver",
+                    "camp_rank_archive",
+                },
             )
 
             # Stale expected_version must return 409 Conflict
